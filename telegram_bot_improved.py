@@ -23,6 +23,12 @@ from telegram.ext import (
     filters,
 )
 from telegram.error import TelegramError
+from evolve_settings import (
+    EVOLVE_ALLOWED_LINK_PATTERN,
+    EVOLVE_BANNED_WORDS,
+    EVOLVE_PHONE_PATTERNS,
+    EVOLVE_RESPONSES,
+)
 
 # إعداد نظام السجلات
 logging.basicConfig(
@@ -140,7 +146,8 @@ ALL_BANNED_WORDS = (
     FAKE_DOCUMENTS + 
     SUSPICIOUS_SERVICES + 
     ADVERTISEMENTS + 
-    BAD_WORDS
+    BAD_WORDS +
+    EVOLVE_BANNED_WORDS
 )
 
 # نمط التعرف على الروابط
@@ -301,7 +308,9 @@ def contains_url(text: str) -> bool:
     Returns:
         True إذا كان يحتوي على روابط، False وإلا
     """
-    return bool(re.search(URL_PATTERN, text))
+    # السماح بروابط قنوات Evolve المحددة في الإعدادات فقط، مع حظر أي رابط آخر.
+    checked_text = EVOLVE_ALLOWED_LINK_PATTERN.sub("", text)
+    return bool(re.search(URL_PATTERN, checked_text))
 
 
 def contains_phone(text: str) -> bool:
@@ -313,7 +322,27 @@ def contains_phone(text: str) -> bool:
     Returns:
         True إذا كان يحتوي على أرقام هاتف، False وإلا
     """
-    return bool(re.search(PHONE_PATTERN, text))
+    return bool(re.search(PHONE_PATTERN, text)) or any(
+        re.search(pattern, text, re.IGNORECASE) for pattern in EVOLVE_PHONE_PATTERNS
+    )
+
+
+def normalize_evolve_request(text: str) -> str:
+    """تطبيع اختلافات كتابة الألف في كلمات طلب مواد Evolve."""
+    return text.strip().replace("أ", "ا").replace("إ", "ا").casefold()
+
+
+async def send_evolve_materials(update: Update, text: str) -> bool:
+    """إرسال روابط مواد Evolve عند ورود الكلمة المفتاحية كاملة."""
+    request = normalize_evolve_request(text)
+    for keyword, data in EVOLVE_RESPONSES.items():
+        if request == normalize_evolve_request(keyword):
+            reply = data["title"] + "\n\n"
+            reply += "\n".join(f"{label}\n{url}" for label, url in data["links"])
+            reply += "\n\n✅ استمتع بالتعلم!"
+            await update.effective_message.reply_text(reply, disable_web_page_preview=True)
+            return True
+    return False
 
 
 # ==================== دوال إرسال الرسائل ====================
@@ -463,6 +492,11 @@ async def auto_moderation(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
             await send_warning_message(context, chat_id, warning_msg)
             return
 
+        # الرد على طلبات مواد Evolve بعد اجتياز فحوص الإشراف.
+        if await send_evolve_materials(update, text):
+            logger.info(f"📚 تم إرسال مواد Evolve للطلب: {text.strip()}")
+            return
+
     except TelegramError as e:
         logger.error(f"❌ خطأ في الإشراف التلقائي (Telegram): {e}")
     except Exception as e:
@@ -486,7 +520,9 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
             "• حظر أرقام الهواتف\n"
             "• حذف الكلمات المسيئة\n"
             "• نظام عقوبات تدريجي\n"
-            "• تتبع الإحصائيات المتقدم\n\n"
+            "• تتبع الإحصائيات المتقدم\n"
+            "• ردود تلقائية لمواد Evolve 2 و3 و4\n\n"
+            "📚 أرسل: ايفولف 2 أو ايفولف 3 أو ايفولف 4\n"
             "📊 استخدم /stats لعرض الإحصائيات\n"
             "ℹ️ استخدم /help للمزيد من المعلومات"
         )
@@ -513,8 +549,9 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             "/mystats - عرض إحصائياتك الشخصية\n"
             "/rules - عرض قوانين المجموعة\n"
             "/info - معلومات عن البوت\n\n"
+            "📚 <b>مواد Evolve:</b> أرسل ايفولف 2 أو ايفولف 3 أو ايفولف 4\n\n"
             "⚠️ <b>القوانين:</b>\n"
-            "❌ لا يسمح بنشر الروابط\n"
+            "❌ لا يسمح بالروابط، عدا روابط قنوات مواد Evolve المعتمدة\n"
             "❌ لا يسمح بنشر أرقام الهواتف\n"
             "❌ لا يسمح باستخدام الكلمات المسيئة\n"
             "❌ احترم جميع أعضاء المجموعة"
@@ -605,7 +642,7 @@ async def rules_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         rules_text = (
             "📋 <b>قوانين المجموعة:</b>\n\n"
             "1️⃣ احترم جميع الأعضاء\n"
-            "2️⃣ لا تنشر روابط أو مواقع\n"
+            "2️⃣ لا تنشر روابط أو مواقع (عدا روابط مواد Evolve المعتمدة)\n"
             "3️⃣ لا تشارك أرقام هواتفك أو هواتف الآخرين\n"
             "4️⃣ لا تستخدم كلمات مسيئة أو بذيئة\n"
             "5️⃣ لا تنشر محتوى إباحي أو عنيف\n"
