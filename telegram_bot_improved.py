@@ -328,8 +328,17 @@ def contains_phone(text: str) -> bool:
 
 
 def normalize_evolve_request(text: str) -> str:
-    """تطبيع اختلافات كتابة الألف في كلمات طلب مواد Evolve."""
-    return text.strip().replace("أ", "ا").replace("إ", "ا").casefold()
+    """تطبيع اختلافات الكتابة وعلامات الترقيم في الطلبات."""
+    normalized = text.strip().replace("أ", "ا").replace("إ", "ا").replace("آ", "ا").casefold()
+    normalized = re.sub(r"[!؟?.,،؛:]+$", "", normalized).strip()
+    aliases = {
+        "evolve 1": "evolve1",
+        "ايفولف 1": "evolve1",
+        "تعرفون احد يحل": "تعرفون حد يحل",
+        "تعرفون أحد يحل": "تعرفون حد يحل",
+        "تعرفون احد يعرف يحل": "تعرفون حد يحل",
+    }
+    return aliases.get(normalized, normalized)
 
 
 async def send_evolve_materials(update: Update, text: str) -> bool:
@@ -337,12 +346,30 @@ async def send_evolve_materials(update: Update, text: str) -> bool:
     request = normalize_evolve_request(text)
     for keyword, data in EVOLVE_RESPONSES.items():
         if request == normalize_evolve_request(keyword):
-            reply = data["title"] + "\n\n"
-            reply += "\n".join(f"{label}\n{url}" for label, url in data["links"])
-            reply += "\n\n✅ استمتع بالتعلم!"
+            if "text" in data:
+                reply = data["text"]
+            else:
+                reply = data["title"] + "\n\n"
+                reply += "\n".join(f"{label}\n{url}" for label, url in data["links"])
+                reply += "\n\n✅ استمتع بالتعلم!"
             await update.effective_message.reply_text(reply, disable_web_page_preview=True)
             return True
     return False
+
+
+def is_greeting(text: str) -> bool:
+    """التعرف على التحيات القصيرة الشائعة."""
+    greeting = normalize_evolve_request(text)
+    greetings = {
+        "السلام عليكم", "السلام عليكم ورحمة الله وبركاته", "السلام عليكم ومرحبا",
+        "وعليكم السلام", "سلام عليكم", "سلام", "مرحبا", "مرحبا بكم",
+        "اهلا", "اهلا وسهلا", "اهلين", "هلا", "هلا والله", "هلا ومرحبا",
+        "يا هلا", "صباح الخير", "مساء الخير", "صباح النور", "مساء النور",
+    }
+    return greeting in greetings or any(
+        greeting.startswith(prefix + " ")
+        for prefix in ("السلام عليكم", "مرحبا", "اهلا", "هلا", "يا هلا", "صباح الخير", "مساء الخير")
+    )
 
 
 # ==================== دوال إرسال الرسائل ====================
@@ -497,6 +524,13 @@ async def auto_moderation(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
             logger.info(f"📚 تم إرسال مواد Evolve للطلب: {text.strip()}")
             return
 
+        if is_greeting(text):
+            await update.effective_message.reply_text(
+                "وعليكم السلام ورحمة الله وبركاته، حيّاكم الله! 🌷\n"
+                "للحصول على المواد أرسل evolve1 أو ايفولف 2 أو ايفولف 3 أو ايفولف 4."
+            )
+            return
+
     except TelegramError as e:
         logger.error(f"❌ خطأ في الإشراف التلقائي (Telegram): {e}")
     except Exception as e:
@@ -521,8 +555,9 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
             "• حذف الكلمات المسيئة\n"
             "• نظام عقوبات تدريجي\n"
             "• تتبع الإحصائيات المتقدم\n"
-            "• ردود تلقائية لمواد Evolve 2 و3 و4\n\n"
-            "📚 أرسل: ايفولف 2 أو ايفولف 3 أو ايفولف 4\n"
+            "• ردود تلقائية لمواد Evolve 1 و2 و3 و4\n\n"
+            "📚 أرسل: evolve1 أو ايفولف 2 أو ايفولف 3 أو ايفولف 4\n"
+            "🔑 أرسل: تفعيل للحصول على روابط التفعيل\n"
             "📊 استخدم /stats لعرض الإحصائيات\n"
             "ℹ️ استخدم /help للمزيد من المعلومات"
         )
@@ -549,7 +584,8 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             "/mystats - عرض إحصائياتك الشخصية\n"
             "/rules - عرض قوانين المجموعة\n"
             "/info - معلومات عن البوت\n\n"
-            "📚 <b>مواد Evolve:</b> أرسل ايفولف 2 أو ايفولف 3 أو ايفولف 4\n\n"
+            "📚 <b>مواد Evolve:</b> أرسل evolve1 أو ايفولف 2 أو ايفولف 3 أو ايفولف 4\n"
+            "🔑 أرسل <b>تفعيل</b> لروابط التفعيل\n"
             "⚠️ <b>القوانين:</b>\n"
             "❌ لا يسمح بالروابط، عدا روابط قنوات مواد Evolve المعتمدة\n"
             "❌ لا يسمح بنشر أرقام الهواتف\n"

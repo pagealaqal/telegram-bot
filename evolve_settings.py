@@ -4,6 +4,32 @@
 import re
 
 EVOLVE_RESPONSES = {
+    "evolve1": {
+        "title": "📚 مواد Evolve 1",
+        "links": [
+            ("الكتاب", "https://t.me/english_evolve1_book/5"),
+            ("الكتاب محلول الخمس وحدات الأولى", "https://t.me/english_evolve1_book/4"),
+            ("الكتاب محلول من ٦-١٢", "https://t.me/english_evolve1_book/6"),
+            ("حلول نهاية الكتاب", "https://t.me/english_evolve1_book/7"),
+            ("كتاب المعلم", "https://t.me/english_evolve1_book/14"),
+            ("كتاب النشاط", "https://t.me/english_evolve1_book/8"),
+            ("كتاب النشاط محلول", "https://t.me/english_evolve1_book/9"),
+            ("حلول كتاب النشاط (الحل محدد برقم الوحدة والصفحة والتمرين)", "https://t.me/english_evolve1_book/12"),
+            ("حلول آخر الكتاب", "https://t.me/english_evolve1_book/15"),
+            ("حلول كامبردج", "https://t.me/english_evolve1_book/6"),
+            ("رابط شراء الكتاب", "https://www.aljadawel.sa/educational-universities/999801-2/"),
+        ],
+    },
+    "تفعيل": {
+        "title": "روابط التفعيل",
+        "links": [
+            ("رابط التفعيل 1", "https://t.me/english_evolve1_book/357"),
+            ("رابط التفعيل 2", "https://t.me/english_evolve1_book/498"),
+        ],
+    },
+    "تعرفون حد يحل": {
+        "text": "يحلون كامبيردج ثقه 👍\n0558019013\n0566043651\n0576740855",
+    },
     "ايفولف 2": {
         "title": "📚 مواد Evolve 2 - كل ما تحتاجه هنا!",
         "links": [
@@ -74,6 +100,6 @@ EVOLVE_PHONE_PATTERNS = [
 
 # أسماء قنوات الروابط التعليمية المسموح بها من الحزمة فقط.
 EVOLVE_ALLOWED_LINK_PATTERN = re.compile(
-    r"(?:https?://)?t\.me/english_evolve(?:2_book|3_books|4_books)/\d+\b",
+    r"(?:https?://)?t\.me/english_evolve(?:1_book|2_book|3_books|4_books)/\d+\b",
     re.IGNORECASE,
 )
